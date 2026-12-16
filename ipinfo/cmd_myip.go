@@ -96,10 +96,13 @@ func cmdMyIP() error {
 		return nil
 	}
 
-	ii = prepareIpinfoClient(fTok)
-
 	var data *ipinfo.Core
 	var err error
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
+
 	if fV6 {
 		data, err = ii.GetIPInfoV6(nil)
 	} else {

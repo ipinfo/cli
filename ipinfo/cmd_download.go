@@ -92,9 +92,9 @@ func cmdDownload() error {
 		return nil
 	}
 
-	token := fTok
-	if token == "" {
-		token = gConfig.Token
+	token, _, err := resolveToken(fTok)
+	if err != nil {
+		return err
 	}
 
 	// require token for download.
@@ -145,7 +145,7 @@ func cmdDownload() error {
 	}
 
 	url := fmt.Sprintf("%s%s.%s?token=%s", dbDownloadURL, dbName, format, token)
-	err := downloadDb(url, fileName, format, fZip)
+	err = downloadDb(url, fileName, format, fZip)
 	if err != nil {
 		return err
 	}

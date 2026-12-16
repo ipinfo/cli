@@ -92,7 +92,12 @@ func cmdIP(ipStr string) error {
 	}
 
 	ip := net.ParseIP(ipStr)
-	ii = prepareIpinfoClient(fTok)
+	var err error
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
+
 	data, err := ii.GetIPInfo(ip)
 	if err != nil {
 		return err

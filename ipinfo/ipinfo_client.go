@@ -10,12 +10,14 @@ import (
 
 var ii *ipinfo.Client
 
-func prepareIpinfoClient(tok string) *ipinfo.Client {
+// prepareIpinfoClient creates the API client. tok is the --token flag value,
+// if any; see resolveToken for where the token comes from otherwise.
+func prepareIpinfoClient(tok string) (*ipinfo.Client, error) {
 	var _ii *ipinfo.Client
 
-	// get token from persistent store.
-	if tok == "" {
-		tok = gConfig.Token
+	tok, _, err := resolveToken(tok)
+	if err != nil {
+		return nil, err
 	}
 
 	var cache *ipinfo.Cache
@@ -34,5 +36,5 @@ func prepareIpinfoClient(tok string) *ipinfo.Client {
 		"IPinfoCli/%s (os/%s - arch/%s)",
 		version, runtime.GOOS, runtime.GOARCH,
 	)
-	return _ii
+	return _ii, nil
 }

@@ -69,7 +69,12 @@ func cmdASNBulk(piped bool) error {
 	f.Init()
 	pflag.Parse()
 
-	ii = prepareIpinfoClient(f.Token)
+	var err error
+	ii, err = prepareIpinfoClient(f.Token)
+	if err != nil {
+		return err
+	}
+
 	var args []string
 	if !piped {
 		args = pflag.Args()[2:]

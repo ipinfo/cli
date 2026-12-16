@@ -39,6 +39,8 @@ Configurations:
   token=<tok>
     Save a token for use when querying the API.
     (Token will not be validated).
+    Stored in the system keychain when one is available, and in plain
+    text in the config file otherwise.
 `, progBase)
 }
 
@@ -85,7 +87,9 @@ func cmdConfig() error {
 				return fmt.Errorf("err: invalid value %s; open_browser must be 'enable' or disable", val)
 			}
 		case "token":
-			gConfig.Token = configStr[1]
+			if err := saveToken(configStr[1], false); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("err: invalid key argument %s", configStr[0])
 		}

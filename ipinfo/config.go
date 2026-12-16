@@ -12,9 +12,16 @@ import (
 var gConfig Config
 
 type Config struct {
-	CacheEnabled bool   `json:"cache_enabled"`
-	Token        string `json:"token"`
-	OpenBrowser  bool   `json:"open_browser"`
+	CacheEnabled bool `json:"cache_enabled"`
+
+	// Token is the API token, when it's stored in plain text.
+	Token string `json:"token"`
+
+	// TokenInKeyring is set when the API token is stored in the system
+	// keychain instead. See credentials.go.
+	TokenInKeyring bool `json:"token_in_keyring,omitempty"`
+
+	OpenBrowser bool `json:"open_browser"`
 }
 
 // gets the global config directory, creating it if necessary.
@@ -100,9 +107,10 @@ func InitConfig() error {
 // returns a new, default config.
 func NewConfig() Config {
 	return Config{
-		CacheEnabled: true,
-		Token:        "",
-		OpenBrowser:  true,
+		CacheEnabled:   true,
+		Token:          "",
+		TokenInKeyring: false,
+		OpenBrowser:    true,
 	}
 }
 
@@ -124,6 +132,10 @@ func ReadTokenFile() (string, error) {
 }
 
 // save the config to file.
+//
+// The file can hold the API token, so it's readable only by the user. It's
+// written to a temporary file first and then renamed over the old one, so a
+// failed write never leaves a truncated config behind.
 func SaveConfig(config Config) error {
 	configPath, err := ConfigPath()
 	if err != nil {
@@ -135,11 +147,22 @@ func SaveConfig(config Config) error {
 		return err
 	}
 
-	if err := os.WriteFile(configPath, jsonData, 0644); err != nil {
+	// os.CreateTemp creates the file with mode 0600.
+	tmp, err := os.CreateTemp(filepath.Dir(configPath), "config-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+
+	if _, err := tmp.Write(jsonData); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
 		return err
 	}
 
-	return nil
+	return os.Rename(tmp.Name(), configPath)
 }
 
 // returns the values of config file.

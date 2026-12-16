@@ -110,7 +110,11 @@ func cmdSum() (err error) {
 		return nil
 	}
 
-	ii = prepareIpinfoClient(fTok)
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
+
 	d, err := ii.GetIPSummary(ips)
 	if err != nil {
 		return err

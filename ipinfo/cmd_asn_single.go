@@ -82,7 +82,11 @@ func cmdASNSingle(asn string) error {
 		return nil
 	}
 
-	ii = prepareIpinfoClient(fTok)
+	var err error
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
 
 	// require token for ASN API.
 	if ii.Token == "" {
