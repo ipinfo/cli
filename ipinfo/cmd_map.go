@@ -78,7 +78,11 @@ func cmdMap() (err error) {
 		return nil
 	}
 
-	ii = prepareIpinfoClient("")
+	ii, err = prepareIpinfoClient("")
+	if err != nil {
+		return err
+	}
+
 	d, err := ii.GetIPMap(ips)
 	if err != nil {
 		return err

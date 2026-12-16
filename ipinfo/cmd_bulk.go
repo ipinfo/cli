@@ -120,7 +120,10 @@ func cmdBulk() (err error) {
 		return nil
 	}
 
-	ii = prepareIpinfoClient(fTok)
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
 
 	// require token for bulk.
 	if ii.Token == "" {

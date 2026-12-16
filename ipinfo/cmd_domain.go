@@ -75,7 +75,11 @@ func cmdDomain(domainStr string) error {
 		return err
 	}
 	ip := ips[0]
-	ii = prepareIpinfoClient(fTok)
+	ii, err = prepareIpinfoClient(fTok)
+	if err != nil {
+		return err
+	}
+
 	data, err := ii.GetIPInfo(ip)
 	if err != nil {
 		return err

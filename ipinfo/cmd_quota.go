@@ -79,7 +79,10 @@ func cmdQuota() error {
 		return nil
 	}
 
-	token := gConfig.Token
+	token, _, err := resolveToken("")
+	if err != nil {
+		return err
+	}
 	if token == "" {
 		return errors.New("please login first to check quota")
 	}

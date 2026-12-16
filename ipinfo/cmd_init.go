@@ -19,11 +19,12 @@ import (
 
 var completionsInit = &complete.Command{
 	Flags: map[string]complete.Predictor{
-		"-t":         predict.Nothing,
-		"--token":    predict.Nothing,
-		"--no-check": predict.Nothing,
-		"-h":         predict.Nothing,
-		"--help":     predict.Nothing,
+		"-t":                 predict.Nothing,
+		"--token":            predict.Nothing,
+		"--no-check":         predict.Nothing,
+		"--insecure-storage": predict.Nothing,
+		"-h":                 predict.Nothing,
+		"--help":             predict.Nothing,
 	},
 }
 
@@ -44,9 +45,20 @@ Options:
   --no-check
     disable checking if the token is valid or not.
     default: false.
+  --insecure-storage
+    store the token in plain text in the config file instead of the
+    system keychain.
+    default: false.
   --help, -h
     show help.
-`, progBase)
+
+Token storage:
+  The token is stored in the system keychain when one is available, and in
+  plain text in the config file otherwise.
+
+  The %[2]s environment variable, when set, takes precedence over the
+  stored token.
+`, progBase, tokenEnvVar)
 }
 
 type signupCli struct {
@@ -65,9 +77,11 @@ func cmdInit() error {
 	var opt int
 	var fTok string
 	var fNoCheck bool
+	var fInsecureStorage bool
 
 	pflag.StringVarP(&fTok, "token", "t", "", "the token to save.")
 	pflag.BoolVar(&fNoCheck, "no-check", false, "disable checking if token is valid.")
+	pflag.BoolVar(&fInsecureStorage, "insecure-storage", false, "store the token in plain text.")
 	pflag.BoolVarP(&fHelp, "help", "h", false, "show help.")
 	pflag.Parse()
 
@@ -103,9 +117,7 @@ func cmdInit() error {
 			}
 		}
 
-		// save token to file.
-		gConfig.Token = tok
-		if err := SaveConfig(gConfig); err != nil {
+		if err := saveToken(tok, fInsecureStorage); err != nil {
 			return err
 		}
 
@@ -133,9 +145,7 @@ func cmdInit() error {
 			}
 		}
 
-		// save token to file.
-		gConfig.Token = newtoken
-		if err := SaveConfig(gConfig); err != nil {
+		if err := saveToken(newtoken, fInsecureStorage); err != nil {
 			return err
 		}
 
@@ -201,9 +211,7 @@ func cmdInit() error {
 					return err
 				}
 
-				// save token to file.
-				gConfig.Token = tok
-				if err := SaveConfig(gConfig); err != nil {
+				if err := saveToken(body.Token, fInsecureStorage); err != nil {
 					return err
 				}
 
@@ -222,6 +230,26 @@ func cmdInit() error {
 	} else {
 		fmt.Println("Invalid input.")
 		return err
+	}
+
+	return nil
+}
+
+// saveToken stores tok as the logged in token, and warns when it had to go to
+// the config file in plain text because the system keychain wasn't usable.
+func saveToken(tok string, insecure bool) error {
+	_, keyringErr, err := storeToken(tok, insecure)
+	if err != nil {
+		return err
+	}
+
+	if keyringErr != nil {
+		path, _ := ConfigPath()
+		fmt.Fprintf(
+			os.Stderr,
+			"warn: could not store the token in the system keychain (%v); stored it in plain text in %s instead.\n",
+			keyringErr, path,
+		)
 	}
 
 	return nil
