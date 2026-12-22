@@ -64,7 +64,9 @@ deps automatically. Minimum Go version is in `go.mod`.
 
 ### `ipinfo/`-specific concerns
 
-- **API client** (`ipinfo_client.go`) wraps `github.com/ipinfo/go/v2`.
+- **API clients**: lookups go through the SDK, `github.com/ipinfo/go/v2`. The
+  `ipinfo/api` package covers the endpoints the SDK doesn't (`/me`, database
+  downloads). `ipinfo_client.go` builds both clients.
 - **Cache** (`cache.go`) uses `bbolt` on disk to memoize API responses;
   the `--no-cache` flag and `cmd_cache.go` manage it.
 - **Config / auth** (`config.go`, `cmd_config.go`, `init.go`,

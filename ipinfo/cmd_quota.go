@@ -1,50 +1,17 @@
 package main
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
-	"net/http"
 	"strings"
 
 	"github.com/fatih/color"
+	"github.com/ipinfo/cli/ipinfo/api"
 	"github.com/ipinfo/cli/lib/complete"
 	"github.com/ipinfo/cli/lib/complete/predict"
 	"github.com/spf13/pflag"
 )
-
-type QuotaRequests struct {
-	Day       int `json:"day"`
-	Month     int `json:"month"`
-	Limit     int `json:"limit"`
-	Remaining int `json:"remaining"`
-}
-
-type QuotaLimit struct {
-	Daily   int `json:"daily"`
-	Monthly int `json:"monthly"`
-}
-
-type QuotaFeatures struct {
-	Core          QuotaLimit `json:"core"`
-	Asn           QuotaLimit `json:"asn"`
-	BasicAsn      QuotaLimit `json:"basic_asn"`
-	Privacy       QuotaLimit `json:"privacy"`
-	Company       QuotaLimit `json:"company"`
-	Carrier       QuotaLimit `json:"carrier"`
-	Ranges        QuotaLimit `json:"ranges"`
-	Abuse         QuotaLimit `json:"abuse"`
-	HostedDomains QuotaLimit `json:"hosted_domains"`
-	Hostio        QuotaLimit `json:"hostio"`
-	Whois         QuotaLimit `json:"whois"`
-}
-
-type QuotaBody struct {
-	Token    string        `json:"token"`
-	Requests QuotaRequests `json:"requests"`
-	Features QuotaFeatures `json:"features"`
-}
 
 var completionsQuota = &complete.Command{
 	Flags: map[string]complete.Predictor{
@@ -87,17 +54,11 @@ func cmdQuota() error {
 		return errors.New("please login first to check quota")
 	}
 
-	res, err := http.Get("https://ipinfo.io/me?token=" + token)
+	me, err := prepareAPIClient(token).Me()
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
-
-	quota := &QuotaBody{}
-	if err := json.NewDecoder(res.Body).Decode(quota); err != nil {
-		return err
-	}
-	printStats(fDetailed, quota)
+	printStats(fDetailed, me)
 
 	return nil
 }
@@ -114,7 +75,7 @@ func getUsageBar(percentage int) string {
 	return fmt.Sprintf("%s %d%%\n", usageBar, percentage)
 }
 
-func printStats(detailed bool, quota *QuotaBody) {
+func printStats(detailed bool, quota *api.Me) {
 	// Calculate the percentage of remaining quota.
 	percentage := int(math.Round(float64(quota.Requests.Month) / float64(quota.Requests.Limit) * 100.0))
 

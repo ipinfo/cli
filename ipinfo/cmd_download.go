@@ -3,12 +3,10 @@ package main
 import (
 	"compress/gzip"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
-	"net/http"
 	"os"
 	"strings"
 
@@ -16,16 +14,6 @@ import (
 	"github.com/ipinfo/cli/lib/complete/predict"
 	"github.com/spf13/pflag"
 )
-
-const dbDownloadURL = "https://ipinfo.io/data/free/"
-
-type ChecksumResponse struct {
-	Checksums struct {
-		MD5    string `json:"md5"`
-		SHA1   string `json:"sha1"`
-		SHA256 string `json:"sha256"`
-	} `json:"checksums"`
-}
 
 var completionsDownload = &complete.Command{
 	Flags: map[string]complete.Predictor{
@@ -144,17 +132,24 @@ func cmdDownload() error {
 		fileName = fmt.Sprintf("%s.%s", dbName, fileExtension)
 	}
 
-	url := fmt.Sprintf("%s%s.%s?token=%s", dbDownloadURL, dbName, format, token)
-	err = downloadDb(url, fileName, format, fZip)
+	client := prepareAPIClient(token)
+	dbFile := fmt.Sprintf("free/%s.%s", dbName, format)
+
+	body, err := client.DownloadDatabase(dbFile)
+	if err != nil {
+		return fmt.Errorf("could not download the database: %w", err)
+	}
+	defer body.Close()
+
+	err = downloadDb(body, fileName, format, fZip)
 	if err != nil {
 		return err
 	}
 
 	// fetch checksums from API and check if they match.
-	checksumUrl := fmt.Sprintf("%s%s.%s/checksums?token=%s", dbDownloadURL, dbName, format, token)
-	checksumResponse, err := fetchChecksums(checksumUrl)
+	checksums, err := client.DatabaseChecksums(dbFile)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not get the database checksums: %w", err)
 	}
 
 	// compute checksum of downloaded file.
@@ -164,31 +159,25 @@ func cmdDownload() error {
 	}
 
 	// compare checksums.
-	if localChecksum != checksumResponse.Checksums.SHA256 {
+	if localChecksum != checksums.SHA256 {
 		return errors.New("checksums do not match. File might be corrupted")
 	}
 
 	return nil
 }
 
-func downloadDb(url string, fileName string, format string, zip bool) error {
-
-	// make API req to download the file.
-	res, err := http.Get(url)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
+// downloadDb writes the downloaded database in body to fileName, or to stdout
+// when it isn't a terminal.
+func downloadDb(body io.Reader, fileName string, format string, zip bool) error {
 	// if output not terminal write to stdout.
 	if fileInfo, _ := os.Stdout.Stat(); (fileInfo.Mode() & os.ModeCharDevice) == 0 {
 		if zip {
-			err := zipWriter(os.Stdout, res.Body)
+			err := zipWriter(os.Stdout, body)
 			if err != nil {
 				return err
 			}
 		} else {
-			err := unzipWrite(os.Stdout, res.Body)
+			err := unzipWrite(os.Stdout, body)
 			if err != nil {
 				return err
 			}
@@ -205,24 +194,24 @@ func downloadDb(url string, fileName string, format string, zip bool) error {
 		// save compressed file.
 		if zip {
 			if format == "mmdb" {
-				err := zipWriter(file, res.Body)
+				err := zipWriter(file, body)
 				if err != nil {
 					return err
 				}
 			} else {
-				_, err = io.Copy(file, res.Body)
+				_, err = io.Copy(file, body)
 				if err != nil {
 					return err
 				}
 			}
 		} else {
 			if format == "mmdb" {
-				_, err = io.Copy(file, res.Body)
+				_, err = io.Copy(file, body)
 				if err != nil {
 					return err
 				}
 			} else {
-				err := unzipWrite(file, res.Body)
+				err := unzipWrite(file, body)
 				if err != nil {
 					return err
 				}
@@ -280,24 +269,4 @@ func computeSHA256(filepath string) (string, error) {
 	}
 
 	return fmt.Sprintf("%x", hasher.Sum(nil)), nil
-}
-
-func fetchChecksums(url string) (*ChecksumResponse, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, err
-	}
-
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	var checksumResponse ChecksumResponse
-	if err := json.Unmarshal(body, &checksumResponse); err != nil {
-		return nil, err
-	}
-
-	return &checksumResponse, nil
 }
