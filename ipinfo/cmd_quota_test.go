@@ -4,24 +4,25 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ipinfo/cli/ipinfo/api"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestPrintStats(t *testing.T) {
 	tests := []struct {
 		name     string
-		requests QuotaRequests
+		requests api.Requests
 	}{
-		{"under limit", QuotaRequests{Day: 100, Month: 1000, Limit: 50000, Remaining: 49000}},
-		{"at limit", QuotaRequests{Day: 100, Month: 50000, Limit: 50000, Remaining: 0}},
-		{"over limit", QuotaRequests{Day: 47038, Month: 50282, Limit: 50000, Remaining: 0}},
+		{"under limit", api.Requests{Day: 100, Month: 1000, Limit: 50000, Remaining: 49000}},
+		{"at limit", api.Requests{Day: 100, Month: 50000, Limit: 50000, Remaining: 0}},
+		{"over limit", api.Requests{Day: 47038, Month: 50282, Limit: 50000, Remaining: 0}},
 		// a response without a limit must not divide by zero.
-		{"zero limit", QuotaRequests{}},
+		{"zero limit", api.Requests{}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			quota := &QuotaBody{Requests: tt.requests}
+			quota := &api.Me{Requests: tt.requests}
 			assert.NotPanics(t, func() { printStats(false, quota) })
 		})
 	}

@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ipinfo/cli/ipinfo/api"
 	"github.com/ipinfo/cli/lib/complete"
 	"github.com/ipinfo/cli/lib/complete/predict"
 	"github.com/pkg/browser"
@@ -67,10 +68,6 @@ type signupCli struct {
 
 type tokenCli struct {
 	Token string `json:"token"`
-}
-
-type meResponse struct {
-	Error string `json:"error"`
 }
 
 func cmdInit() error {
@@ -291,19 +288,13 @@ func enterToken(tok string) (string, error) {
 }
 
 func isTokenValid(tok string) (bool, error) {
-	// make API req for true token validity.
-	res, err := http.Get("https://ipinfo.io/me?token=" + tok)
+	_, err := prepareAPIClient(tok).Me()
+	if api.IsAuthError(err) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	defer res.Body.Close()
 
-	// parse response.
-	me := &meResponse{}
-	if err := json.NewDecoder(res.Body).Decode(me); err != nil {
-		return false, err
-	}
-
-	// If no errors then me.Error should be empty
-	return me.Error == "", nil
+	return true, nil
 }

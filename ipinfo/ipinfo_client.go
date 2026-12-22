@@ -5,6 +5,7 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/ipinfo/cli/ipinfo/api"
 	"github.com/ipinfo/go/v2/ipinfo"
 )
 
@@ -32,9 +33,22 @@ func prepareIpinfoClient(tok string) (*ipinfo.Client, error) {
 
 	// init client.
 	_ii = ipinfo.NewClient(nil, cache, tok)
-	_ii.UserAgent = fmt.Sprintf(
+	_ii.UserAgent = cliUserAgent()
+	return _ii, nil
+}
+
+// prepareAPIClient creates the client for the endpoints the SDK doesn't
+// cover, authenticating with tok.
+func prepareAPIClient(tok string) *api.Client {
+	client := api.NewClient(tok)
+	client.UserAgent = cliUserAgent()
+	return client
+}
+
+// cliUserAgent identifies the CLI in API requests.
+func cliUserAgent() string {
+	return fmt.Sprintf(
 		"IPinfoCli/%s (os/%s - arch/%s)",
 		version, runtime.GOOS, runtime.GOARCH,
 	)
-	return _ii, nil
 }
